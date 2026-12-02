@@ -93,18 +93,30 @@ def parse_json(text):
 
 
 # ---------------------------------------------------------------- research sources
+def _get(url, tries=5, **kw):
+    """GET that waits and retries on 429/5xx (Wikimedia rate-limits shared IPs)."""
+    import time
+    for i in range(tries):
+        r = requests.get(url, headers=UA, timeout=30, **kw)
+        if r.status_code != 429 and r.status_code < 500:
+            return r
+        time.sleep(min(30, float(r.headers.get("retry-after") or 2 ** i)))
+    r.raise_for_status()
+    return r
+
+
 def wikipedia_search(query, n=3, lang="en"):
-    """Free, no key. Returns [{id,title,url,text}] with the article intro as text."""
+    """Free, no key. Returns [{title,url,text}] with up to 8000 chars of plain article text."""
     base = f"https://{lang}.wikipedia.org/w/api.php"
-    hits = requests.get(base, headers=UA, timeout=30, params={
+    hits = _get(base, params={
         "action": "query", "list": "search", "srsearch": query, "srlimit": n, "format": "json"}).json()
-    titles = [h["title"] for h in hits["query"]["search"]]
-    if not titles:
-        return []
-    pages = requests.get(base, headers=UA, timeout=30, params={
-        "action": "query", "prop": "extracts|info", "inprop": "url", "explaintext": 1, "exintro": 0,
-        "exchars": 6000, "titles": "|".join(titles), "format": "json"}).json()["query"]["pages"].values()
-    return [{"title": p["title"], "url": p["fullurl"], "text": p.get("extract", "")} for p in pages]
+    out = []
+    for h in hits["query"]["search"]:  # full-article extracts are served one page per request
+        page = next(iter(_get(base, params={
+            "action": "query", "prop": "extracts|info", "inprop": "url", "explaintext": 1,
+            "titles": h["title"], "format": "json"}).json()["query"]["pages"].values()))
+        out.append({"title": page["title"], "url": page["fullurl"], "text": page.get("extract", "")[:8000]})
+    return out
 
 
 def wikipedia_pageviews(title, lang="en"):
@@ -113,7 +125,7 @@ def wikipedia_pageviews(title, lang="en"):
     end, start = date.today() - timedelta(days=1), date.today() - timedelta(days=30)
     url = (f"https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/{lang}.wikipedia/all-access/user/"
            f"{requests.utils.quote(title.replace(' ', '_'), safe='')}/daily/{start:%Y%m%d}/{end:%Y%m%d}")
-    r = requests.get(url, headers=UA, timeout=30)
+    r = _get(url)
     return sum(i["views"] for i in r.json()["items"]) if r.ok else None
 
 
