@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block body %}
+{% if inbox %}<div class="msg">{{ inbox }} manual LLM prompt(s) waiting in the <a href="/inbox">Inbox</a>.</div>{% endif %}
+
+<div class="card">
+  <h2>Video ideas</h2>
+  <p class="muted">Ideas come with measured evidence only (Wikipedia 30-day views, YouTube result count when a key is set). "n/a" means no data, not zero demand.</p>
+  <form class="inline" method="post" action="/ideas/generate"><button>Generate 5 ideas</button></form>
+  <form class="inline" method="post" action="/strategy/refresh"><button class="secondary">Refresh strategy</button></form>
+  {% for n, j in jobs.items() if j %}<span class="pill">{{ n }}: {{ j.status }}{% if j.error %} – {{ j.error }}{% endif %}</span> {% endfor %}
+  <table>
+    <tr><th>Score</th><th>Idea</th><th>Evidence</th><th></th></tr>
+    {% for i in ideas %}
+    <tr>
+      <td>{{ i.score }}</td>
+      <td><strong>{{ i.title }}</strong><br><span class="muted">{{ i.angle }}</span></td>
+      <td class="muted">Wiki views 30d: {{ i.evidence.wikipedia_views_30d or "n/a" }}<br>
+        YouTube results: {{ i.evidence.youtube.total_results if i.evidence.youtube else "n/a" }}<br>
+        Originality {{ i.evidence.originality }}/10 · Difficulty {{ i.evidence.production_difficulty }}/10
+        {% for s in i.evidence.sources %}<br><a href="{{ s }}" target="_blank" rel="noopener">source</a>{% endfor %}
+        {% for e in i.evidence.errors %}<br><span class="warn">{{ e }}</span>{% endfor %}</td>
+      <td><form class="inline" method="post" action="/ideas/{{ i.id }}/approve"><button>Produce</button></form>
+          <form class="inline" method="post" action="/ideas/{{ i.id }}/reject"><button class="secondary">Reject</button></form></td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="muted">No suggestions yet.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Production history</h2>
+  <table>
+    <tr><th>#</th><th>Title</th><th>Status</th><th>Cost (known)</th><th>Created</th></tr>
+    {% for v in videos %}
+    <tr><td>{{ v.id }}</td><td><a href="/videos/{{ v.id }}">{{ v.title }}</a></td><td><span class="pill">{{ v.status }}</span></td>
+      <td>${{ v.cost.known_usd }}{% if v.cost.calls_with_unknown_price %} <span class="warn">+{{ v.cost.calls_with_unknown_price }} unpriced</span>{% endif %}</td>
+      <td class="muted">{{ v.created_at }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Nothing produced yet.</td></tr>{% endfor %}
+  </table>
+  <p class="muted">All-time: {{ total.calls }} API calls, ${{ total.known_usd }} known cost{% if total.calls_with_unknown_price %}, {{ total.calls_with_unknown_price }} calls without a configured price{% endif %}.</p>
+</div>
+
+{% if strategy %}<div class="card"><h2>Content strategy</h2><pre>{{ strategy | pretty }}</pre></div>{% endif %}
+{% endblock %}

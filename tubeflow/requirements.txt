@@ -1,0 +1,11 @@
+# Runtime (also needs the ffmpeg binary built with libass + libflite on PATH)
+starlette>=0.40
+uvicorn>=0.30
+jinja2>=3.1
+python-multipart>=0.0.9
+requests>=2.31
+pillow>=10.1
+# Only needed when LLM_PROVIDER=anthropic
+anthropic>=1.0
+# Tests
+pytest>=8

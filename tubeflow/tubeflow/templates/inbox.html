@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>Manual LLM inbox</h2>
+  <p class="muted">Manual mode costs nothing: copy a prompt into any chat assistant you already use, paste its full answer back, and the pipeline continues.</p>
+</div>
+{% for r in rows %}
+<div class="card">
+  <h3>{{ r.task }}{% if r.video_id %} · <a href="/videos/{{ r.video_id }}">video {{ r.video_id }}</a>{% endif %}</h3>
+  <textarea rows="10" readonly aria-label="Prompt">{{ r.prompt }}</textarea>
+  <form method="post" action="/inbox/{{ r.hash }}">
+    <textarea name="response" rows="8" placeholder="Paste the answer (JSON) here" aria-label="Answer" required></textarea>
+    <button>Submit answer &amp; continue</button>
+  </form>
+</div>
+{% else %}<div class="card muted">Nothing waiting.</div>{% endfor %}
+{% endblock %}
