@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block body %}
+{% if message %}<div class="msg">{{ message }}</div>{% endif %}
+<div class="card">
+  <h1>{{ video.title }}</h1>
+  <p>Status: <span class="pill">{{ video.status }}</span> · Cost so far: ${{ cost.known_usd }} ({{ cost.calls }} calls{% if cost.calls_with_unknown_price %}, {{ cost.calls_with_unknown_price }} unpriced{% endif %})
+  {% if video.youtube_id %} · <a href="https://youtu.be/{{ video.youtube_id }}" target="_blank" rel="noopener">On YouTube</a>{% endif %}</p>
+  <form class="inline" method="post" action="/videos/{{ video.id }}/run"><button>Run / retry unfinished stages</button></form>
+  <form class="inline" method="post" action="/videos/{{ video.id }}/rerun">
+    <select name="stage" aria-label="Stage to redo">{% for s in steps %}<option>{{ s }}</option>{% endfor %}</select>
+    <button class="secondary">Redo from stage</button></form>
+  <p class="muted">Refresh the page to see progress.</p>
+  <table>
+    <tr><th>Stage</th><th>Status</th><th>Attempts</th><th>Updated</th><th>Error / waiting for</th></tr>
+    {% for s in stages %}
+    <tr><td>{{ s.name }}</td>
+      <td class="{{ 'ok' if s.status=='done' else 'bad' if s.status=='failed' else 'warn' if s.status in ('waiting_input','running') else '' }}">{{ s.status }}</td>
+      <td>{{ s.attempts }}</td><td class="muted">{{ s.updated_at }}</td><td>{{ s.error or "" }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if out.assembly %}
+<div class="card">
+  <h2>Preview</h2>
+  <video controls preload="metadata" src="{{ media(out.assembly.video) }}"></video>
+  {% if out.seo %}
+  <h3>Thumbnail</h3><img class="preview" src="{{ media(out.seo.thumbnail) }}" alt="Thumbnail: {{ out.seo.thumbnail_text }}" width="640">
+  <p><strong>Title:</strong> {{ out.seo.title }}</p>
+  <p><strong>Thumbnail concept:</strong> {{ out.seo.thumbnail_concept }}</p>
+  <p><strong>Tags:</strong> {{ out.seo.tags | join(", ") }}</p>
+  <details><summary>Description</summary><pre>{{ out.seo.description }}</pre></details>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if out.qc %}
+<div class="card">
+  <h2>Quality control: <span class="{{ 'ok' if out.qc.passed else 'bad' }}">{{ "passed" if out.qc.passed else "BLOCKED" }}</span></h2>
+  <table>{% for c in out.qc.checks %}
+    <tr><td class="{{ 'ok' if c.ok else ('bad' if c.critical else 'warn') }}">{{ "✔" if c.ok else "✘" }}</td>
+      <td>{{ c.check }}{% if c.critical %} <span class="muted">(critical)</span>{% endif %}</td><td class="muted">{{ c.detail }}</td></tr>
+  {% endfor %}</table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Your decision</h2>
+  <form class="inline" method="post" action="/videos/{{ video.id }}/approve">
+    <button {% if video.status != 'awaiting_approval' %}disabled{% endif %}>Approve video</button></form>
+  <form class="inline" method="post" action="/videos/{{ video.id }}/reject"><button class="secondary">Reject</button></form>
+  {% if video.status == 'approved' %}
+  <h3>Upload to YouTube</h3>
+  <form method="post" action="/videos/{{ video.id }}/publish">
+    <label>Privacy <select name="privacy"><option>private</option><option>unlisted</option><option>public</option></select></label>
+    <label>Schedule (optional, RFC 3339, forces private until then) <input name="publish_at" placeholder="2027-01-15T15:00:00Z"></label><br>
+    <label><input type="checkbox" name="confirm" value="yes"> I approve uploading this video to my channel now</label>
+    <button>Upload</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if out.script_review %}
+<div class="card">
+  <h2>Script (~{{ out.script_review.estimated_minutes }} min)</h2>
+  <p class="muted">Edit and save to regenerate voiceover, visuals, video, SEO and QC. Keep the JSON shape.</p>
+  <form method="post" action="/videos/{{ video.id }}/script">
+    <textarea name="script" rows="18" aria-label="Script JSON">{{ out.script_review.script | pretty }}</textarea>
+    <button>Save script &amp; rebuild</button>
+  </form>
+  <details><summary>Editor reviews</summary><pre>{{ out.script_review.reviews | pretty }}</pre></details>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Voiceover</h2>
+  {% if out.voiceover %}<audio controls src="{{ media(out.voiceover.audio) }}"></audio> <span class="muted">{{ out.voiceover.provider }}, {{ "%.0f"|format(out.voiceover.duration) }}s</span>{% endif %}
+  <form method="post" action="/videos/{{ video.id }}/voice" enctype="multipart/form-data">
+    <label>Upload your own narration (wav/mp3/m4a/ogg/flac; used when TTS provider is "manual")
+      <input type="file" name="audio" accept="audio/*" required></label>
+    <button class="secondary">Upload &amp; rebuild</button>
+  </form>
+</div>
+
+{% if out.fact_check %}
+<div class="card">
+  <h2>Fact check</h2>
+  <p>{{ out.fact_check.verified|length }} claims verified against source text, <span class="{{ 'warn' if out.fact_check.unsupported else '' }}">{{ out.fact_check.unsupported|length }} unsupported (excluded from the script)</span>.</p>
+  <details><summary>Verified claims</summary><table>{% for c in out.fact_check.verified %}<tr><td>{{ c.claim }}</td><td class="muted">{{ c.source }}: “{{ c.quote }}”</td></tr>{% endfor %}</table></details>
+  <details><summary>Unsupported claims</summary><table>{% for c in out.fact_check.unsupported %}<tr><td>{{ c.claim }}</td><td class="muted">{{ c.source }}: “{{ c.quote }}”</td></tr>{% endfor %}</table></details>
+  {% if out.fact_check.conflicts %}<p class="warn">Conflicts: {{ out.fact_check.conflicts | join("; ") }}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if out.research %}
+<div class="card"><h2>Sources</h2><ul>{% for s in out.research.sources %}<li>[{{ s.id }}] <a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.title }}</a></li>{% endfor %}</ul></div>
+{% endif %}
+
+{% if out.visuals %}
+<div class="card"><h2>Assets &amp; rights</h2><table>
+  {% for a in out.visuals.assets %}<tr><td>Scene {{ a.scene }}</td><td>{{ a.source }}</td><td>{{ a.author }}</td><td>{{ a.license }}</td><td class="warn">{{ a.warning or "" }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

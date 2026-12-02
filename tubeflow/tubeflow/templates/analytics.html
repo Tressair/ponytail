@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>Analytics</h2>
+  <p class="muted">Only numbers returned by the YouTube Data/Analytics APIs are shown. Impressions and click-through rate are not available through these APIs; check YouTube Studio for those.</p>
+  <form method="post" action="/analytics/refresh"><button>Fetch latest metrics &amp; recommendations</button></form>
+  {% if job %}<p><span class="pill">{{ job.status }}</span> {{ job.error or "" }}</p>{% endif %}
+  <table>
+    <tr><th>Video</th><th>Metrics</th><th>Fetched</th></tr>
+    {% for r in rows %}<tr><td><a href="/videos/{{ r.id }}">{{ r.title }}</a></td>
+      <td>{% for k, v in r.metrics.items() %}{{ k }}: {{ v }}<br>{% else %}<span class="muted">no data returned</span>{% endfor %}</td>
+      <td class="muted">{{ r.fetched_at }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No published videos with metrics yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% if rec %}<div class="card"><h2>Recommendations</h2><pre>{{ rec | pretty }}</pre>
+<p class="muted">Press "Refresh strategy" on the dashboard to feed these results into the content strategy.</p></div>{% endif %}
+{% endblock %}

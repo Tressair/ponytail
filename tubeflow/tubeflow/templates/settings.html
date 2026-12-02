@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h2>Channel &amp; providers</h2>
+  <form method="post" action="/settings">
+    <table>
+      <tr><td><label for="niche">Niche</label></td><td><input id="niche" name="niche" value="{{ values.niche }}" size="50"></td></tr>
+      <tr><td><label for="language">Language code</label></td><td><input id="language" name="language" value="{{ values.language }}" size="5"></td></tr>
+      <tr><td><label for="tm">Target minutes</label></td><td><input id="tm" name="target_minutes" value="{{ values.target_minutes }}" size="5"></td></tr>
+      <tr><td><label for="vf">Format</label></td><td><select id="vf" name="video_format">{% for o in ["16:9", "9:16"] %}<option {% if o == values.video_format %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></td></tr>
+      <tr><td><label for="llm">LLM provider</label></td><td><select id="llm" name="llm_provider">{% for o in ["manual", "anthropic", "openai"] %}<option {% if o == values.llm_provider %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+        <span class="muted">manual = free, you paste answers · anthropic = Claude API · openai = any OpenAI-compatible endpoint incl. local Ollama</span></td></tr>
+      <tr><td><label for="tts">Voice provider</label></td><td><select id="tts" name="tts_provider">{% for o in ["flite", "manual", "openai"] %}<option {% if o == values.tts_provider %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+        <span class="muted">flite = free offline (English, robotic) · manual = upload your recording · openai = paid, many languages</span></td></tr>
+      <tr><td><label for="voice">Voice</label></td><td><input id="voice" name="tts_voice" value="{{ values.tts_voice }}"> <span class="muted">flite: slt, kal, awb, rms · openai: alloy, nova, …</span></td></tr>
+      <tr><td><label for="img">Image provider</label></td><td><select id="img" name="image_provider">{% for o in ["card", "pexels"] %}<option {% if o == values.image_provider %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+        <span class="muted">card = generated title cards · pexels = free licensed photos (key needed)</span></td></tr>
+      <tr><td><label for="music">Background music file</label></td><td><input id="music" name="music_path" value="{{ values.music_path }}" size="50"> <span class="muted">only a track you hold the rights to</span></td></tr>
+    </table>
+    <button>Save</button>
+  </form>
+</div>
+<div class="card">
+  <h2>API connections</h2>
+  <p class="muted">Keys are read from environment variables / <code>.env</code> only and are never shown or stored here.</p>
+  <table>{% for k, ok in secrets.items() %}<tr><td><code>{{ k }}</code></td><td class="{{ 'ok' if ok else 'muted' }}">{{ "set" if ok else "not set" }}</td></tr>{% endfor %}
+  {% for k, v in prices.items() %}<tr><td><code>{{ k }}</code></td><td>{{ v }}</td></tr>{% endfor %}</table>
+</div>
+<div class="card">
+  <h2>Estimated cost per video</h2>
+  <p>LLM: {% if estimate.llm_usd is none %}<span class="warn">unknown – set LLM prices in .env</span>{% else %}${{ "%.3f"|format(estimate.llm_usd) }}{% endif %}
+   · Voice: {% if estimate.tts_usd is none %}<span class="warn">unknown – set TTS_PRICE_PER_MCHAR</span>{% else %}${{ "%.3f"|format(estimate.tts_usd) }}{% endif %}</p>
+  <p class="muted">Assumes ~{{ estimate.assumed_tokens_in }} input / {{ estimate.assumed_tokens_out }} output tokens and {{ estimate.tts_chars }} narration characters. Actual usage is recorded per video.</p>
+</div>
+{% endblock %}
