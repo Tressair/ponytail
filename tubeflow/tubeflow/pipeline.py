@@ -89,6 +89,7 @@ def reset_from(video_id, name):
     """Mark a stage and everything after it as pending (e.g. after you edit the script)."""
     for n in NAMES[NAMES.index(name):]:
         set_stage(video_id, n, status="pending", output=None, error=None)
+    db.run("DELETE FROM manual_llm WHERE video_id=? AND response IS NULL", video_id)  # drop now-stale Inbox prompts
 
 
 def save_edited_script(video_id, script):

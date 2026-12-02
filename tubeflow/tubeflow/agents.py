@@ -52,7 +52,7 @@ Return a JSON list of {{"title": str, "angle": str, "wikipedia_query": str,
     candidates = parse_json(llm(prompt, "topics"))
     ideas = []
     for c in candidates:
-        evidence = {"originality": c.get("originality"), "production_difficulty": c.get("production_difficulty"),
+        evidence = {"query": c["wikipedia_query"], "originality": c.get("originality"), "production_difficulty": c.get("production_difficulty"),
                     "wikipedia_views_30d": None, "youtube": None, "sources": [], "errors": []}
         try:
             hits = wikipedia_search(c["wikipedia_query"], n=1)
@@ -87,7 +87,7 @@ def score_idea(ev):
 # 3 ------------------------------------------------------------ Research and Fact-Checking
 def researcher(video):
     idea = db.one("SELECT * FROM ideas WHERE id=?", video["idea_id"])
-    query = idea["title"]
+    query = db.jload(idea["evidence"], {}).get("query") or idea["title"]  # titles make poor search queries
     sources = wikipedia_search(query, n=3, lang=db.setting("language") or "en")
     if not sources:
         raise RuntimeError(f"No sources found for {query!r}; edit the topic or add sources manually")

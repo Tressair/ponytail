@@ -57,7 +57,7 @@ def env(tmp_path_factory):
         mp.setattr(config, "DB_PATH", d / "t.db")
         db.reset()
         mp.setattr(A, "llm", fake_llm)
-        mp.setattr(A, "wikipedia_search", lambda q, n=3, lang="en": [
+        mp.setattr(A, "wikipedia_search", lambda q, n=3, lang="en": CALLS.append(f"wiki:{q}") or [
             {"title": "Honey bee", "url": "https://en.wikipedia.org/wiki/Honey_bee", "text": SOURCE}])
         mp.setattr(A, "wikipedia_pageviews", lambda t: 12345)
         db.set_setting("target_minutes", "0.25")
@@ -81,6 +81,7 @@ def test_ideas_have_measured_evidence(produced):
     ideas = db.q("SELECT * FROM ideas")
     assert len(ideas) == 5
     assert json.loads(ideas[0]["evidence"])["wikipedia_views_30d"] == 12345
+    assert not any(c.startswith("wiki:Bee fact") for c in CALLS)  # research searches the query, not the title
 
 
 def test_failure_is_logged_and_retry_skips_done_stages(produced):
